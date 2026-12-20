@@ -25,3 +25,13 @@ def test_cache_is_reused():
     calls = []
     build.build_catalogue(items(2), cache, lambda t, y: calls.append(t) or 9)
     assert calls == ["Film 1"]
+
+
+def test_newest_first_order():
+    its = [{"id": "a", "availability": {"start": "2026-01-01"}},
+           {"id": "b", "availability": {"start": "2026-03-01"}},
+           {"id": "c", "availability": {"start": "2026-02-01"}},
+           {"id": "d", "availability": {"start": "2020-01-01"}}]
+    # SBS's own list wins (d, then a); the rest follow by date, newest first
+    assert [i["id"] for i in build.order_items(its, ["d", "a"])] == ["d", "a", "b", "c"]
+    assert [i["id"] for i in build.order_items(its, [])] == ["b", "c", "a", "d"]

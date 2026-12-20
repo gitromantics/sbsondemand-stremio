@@ -39,6 +39,30 @@ def tmdb_search(title, year, key):
     return None
 
 
+def fetch_recent_ids():
+    """SBS's own 'Recently added movies' order (newest first). Empty list if it can't be read."""
+    import base64
+    cursor = base64.b64encode(json.dumps({"genre": "", "language": "", "limit": "100", "page": "1",
+                                          "sort": "", "subtitle": "", "type": ""}).encode()).decode()
+    try:
+        r = requests.get("https://catalogue.pr.sbsod.com/collections/recently-added-movies",
+                         params={"cursor": cursor}, timeout=30)
+        r.raise_for_status()
+        return [i["id"] for i in r.json().get("items", [])]
+    except Exception as e:  # fall back to date order only; the daily run should not fail for this
+        print(f"Could not read recently-added list: {e}")
+        return []
+
+
+def order_items(items, recent_ids):
+    """Newest first: SBS's recently-added list as-is, then everything else by date it became available."""
+    rank = {sid: n for n, sid in enumerate(recent_ids)}
+    rest = sorted((i for i in items if i["id"] not in rank),
+                  key=lambda i: (i.get("availability") or {}).get("start", ""), reverse=True)
+    top = sorted((i for i in items if i["id"] in rank), key=lambda i: rank[i["id"]])
+    return top + rest
+
+
 def build_catalogue(items, cache, lookup):
     metas, seen, unmatched = [], set(), []
     for it in items:
@@ -100,6 +124,7 @@ def main():
     items = script.scrape(delay_seconds=0.3)
     if len(items) < 200:  # SBS lists ~1,400; a tiny result means the API changed or failed
         sys.exit(f"Only {len(items)} items scraped; refusing to publish. Last good site stays live.")
+    items = order_items(items, fetch_recent_ids())
     cache = json.loads(MATCHES.read_text()) if MATCHES.exists() else {}
     metas, unmatched = build_catalogue(items, cache, lambda t, y: tmdb_search(t, y, key))
     MATCHES.write_text(json.dumps(cache, indent=0, sort_keys=True))
