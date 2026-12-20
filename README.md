@@ -1,1 +1,1 @@
-# SBS On Demand for Stremio
+# SBS ON D FOR S
