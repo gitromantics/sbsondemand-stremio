@@ -1,0 +1,27 @@
+import json
+import build
+
+
+def items(n):
+    return [{"id": f"s{i}", "title": f"Film {i}", "releaseYear": 2000 + i % 20,
+             "genres": ["Drama"], "description": "d"} for i in range(n)]
+
+
+def test_pages_and_matching(tmp_path):
+    cache = {}
+    metas, unmatched = build.build_catalogue(items(250), cache, lambda t, y: None if t == "Film 3" else int(t.split()[1]) + 1000)
+    assert len(metas) == 249 and unmatched == ["Film 3 (2003)"]
+    build.write_site(metas, tmp_path)
+    m = json.loads((tmp_path / "manifest.json").read_text())
+    assert m["catalogs"][0]["id"] == "sbs-movies" and "tmdb:" in m["idPrefixes"]
+    base = tmp_path / "catalog/movie"
+    assert len(json.loads((base / "sbs-movies.json").read_text())["metas"]) == 100
+    assert len(json.loads((base / "sbs-movies/skip=200.json").read_text())["metas"]) == 49
+    assert json.loads((base / "sbs-movies/skip=300.json").read_text())["metas"] == []
+
+
+def test_cache_is_reused():
+    cache = {"s0": {"tmdb": 5}}
+    calls = []
+    build.build_catalogue(items(2), cache, lambda t, y: calls.append(t) or 9)
+    assert calls == ["Film 1"]
