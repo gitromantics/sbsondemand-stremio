@@ -116,12 +116,18 @@ def write_site(metas, out=OUT):
         "<p>Paste <code>manifest.json</code> from this address into AIOmetadata's Custom Manifest.</p>")
 
 
+def load_items(path=Path("items.json")):
+    if path.exists():
+        return json.loads(path.read_text())
+    import script  # fallback if run locally with script.py next to this file
+    return script.scrape(delay_seconds=0.3)
+
+
 def main():
     key = os.environ.get("TMDB_API_KEY", "").strip()
     if not key:
         sys.exit("TMDB_API_KEY is not set")
-    import script  # upstream scraper, downloaded next to this file by the workflow
-    items = script.scrape(delay_seconds=0.3)
+    items = load_items()
     if len(items) < 200:  # SBS lists ~1,400; a tiny result means the API changed or failed
         sys.exit(f"Only {len(items)} items scraped; refusing to publish. Last good site stays live.")
     items = order_items(items, fetch_recent_ids())

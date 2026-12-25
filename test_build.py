@@ -35,3 +35,9 @@ def test_newest_first_order():
     # SBS's own list wins (d, then a); the rest follow by date, newest first
     assert [i["id"] for i in build.order_items(its, ["d", "a"])] == ["d", "a", "b", "c"]
     assert [i["id"] for i in build.order_items(its, [])] == ["b", "c", "a", "d"]
+
+
+def test_load_items_from_json(tmp_path):
+    p = tmp_path / "items.json"
+    p.write_text(json.dumps(items(2)))
+    assert len(build.load_items(p)) == 2
